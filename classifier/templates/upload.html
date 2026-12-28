@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+
+{% block title %}Classify Image | VisionCNN{% endblock %}
+
+{% block content %}
+<section class="py-5">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-lg-8">
+                <div class="text-center mb-4">
+                    <h1 class="fw-bold mb-2">Image Classification</h1>
+                    <p class="text-secondary">Upload a JPG, JPEG, or PNG image (max 5 MB). Images are automatically resized to 128&times;128 pixels before CNN inference.</p>
+                </div>
+
+                {% if not model_available %}
+                <div class="alert alert-warning bg-dark border-warning text-warning d-flex align-items-start gap-3 rounded-4 p-3 mb-4">
+                    <i class="bi bi-exclamation-triangle-fill fs-4 mt-1"></i>
+                    <div>
+                        <h6 class="fw-bold mb-1">Model training is required before classification.</h6>
+                        <p class="small mb-0">Trained CNN weights were not found at <code>classifier/models_ai/cnn_weights.pth</code>. Please place labeled images in <code>dataset/</code> and run <code>python scripts/train_model.py</code>.</p>
+                    </div>
+                </div>
+                {% endif %}
+
+                {% if error_message %}
+                <div class="alert alert-danger bg-dark border-danger text-danger d-flex align-items-center gap-2 rounded-4 p-3 mb-4" role="alert">
+                    <i class="bi bi-x-circle-fill fs-5"></i>
+                    <span>{{ error_message }}</span>
+                </div>
+                {% endif %}
+
+                <div class="upload-card p-4 p-md-5 rounded-4">
+                    <form method="post" enctype="multipart/form-data" id="uploadForm" novalidate>
+                        {% csrf_token %}
+                        {{ form.image }}
+
+                        <div id="dropZone" class="drop-zone text-center p-5 rounded-4 mb-4">
+                            <div id="dropPrompt">
+                                <i class="bi bi-cloud-arrow-up display-4 text-accent mb-3 d-block"></i>
+                                <h5 class="fw-semibold mb-2">Drag &amp; Drop your image here</h5>
+                                <p class="text-secondary small mb-3">Supports JPG, JPEG, PNG &bull; Maximum 5 MB</p>
+                                <button type="button" id="browseBtn" class="btn btn-outline-light px-4">
+                                    <i class="bi bi-folder2-open me-2"></i>Browse Image
+                                </button>
+                            </div>
+
+                            <div id="previewContainer" class="d-none">
+                                <img id="imagePreview" src="#" alt="Selected image preview" class="img-fluid rounded-3 preview-img mb-3">
+                                <div id="fileInfo" class="small text-secondary mb-3"></div>
+                                <button type="button" id="changeBtn" class="btn btn-sm btn-outline-secondary">
+                                    <i class="bi bi-arrow-repeat me-1"></i>Choose Different Image
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="clientError" class="alert alert-danger bg-dark border-danger text-danger d-none mb-4"></div>
+
+                        <div class="d-grid">
+                            <button type="submit" id="submitBtn" class="btn btn-accent btn-lg fw-semibold py-3" {% if not model_available %}disabled{% endif %}>
+                                <span id="btnText"><i class="bi bi-cpu me-2"></i>Classify Image</span>
+                                <span id="btnSpinner" class="d-none">
+                                    <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                                    Analyzing Image with CNN...
+                                </span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

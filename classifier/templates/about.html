@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+
+{% block title %}About Project | VisionCNN{% endblock %}
+
+{% block content %}
+<section class="py-5">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-lg-10">
+                <h1 class="fw-bold mb-2">About VisionCNN</h1>
+                <p class="lead text-secondary mb-5">Deep Learning Based Multi-Category Image Classification Website</p>
+
+                <div class="row g-4">
+                    <div class="col-12">
+                        <div class="feature-card p-4 rounded-4">
+                            <h4 class="fw-bold text-accent mb-2">1. Project Introduction</h4>
+                            <p class="text-secondary mb-0">
+                                VisionCNN is a full-stack web application built with Django and a custom lightweight Convolutional Neural Network (CNN) to classify images across five distinct domains: Plants, Animals, Waste, Vehicles, and Medical Images (23 subcategories). It is engineered to operate within strict resource constraints (&lt; 500 MB RAM and &lt; 500 MB project size) on standard CPU hardware.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="feature-card p-4 rounded-4 h-100">
+                            <h4 class="fw-bold text-accent mb-2">2. Problem Statement</h4>
+                            <p class="text-secondary mb-0">
+                                Manual image sorting across multiple domains is slow and error-prone, while many modern deep learning models (such as large ResNet or Vision Transformer variants) require GPUs and hundreds of megabytes of memory, making them impractical for lightweight CPU servers or student deployments.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="feature-card p-4 rounded-4 h-100">
+                            <h4 class="fw-bold text-accent mb-2">3. Existing vs. Proposed System</h4>
+                            <p class="text-secondary mb-2"><strong>Existing System:</strong> Heavy pre-trained models with high RAM consumption, slow cold starts, and single-domain classifiers.</p>
+                            <p class="text-secondary mb-0"><strong>Proposed System:</strong> A unified 4-block custom CNN with Global Average Pooling, lazy CPU-only loading, strict image validation, and persistent history tracking.</p>
+                        </div>
+                    </div>
+
+                    <div class="col-12">
+                        <div class="feature-card p-4 rounded-4">
+                            <h4 class="fw-bold text-accent mb-2">4. CNN Architecture Explained</h4>
+                            <p class="text-secondary mb-2">
+                                Uploaded images are validated and resized to <strong>128&times;128&times;3</strong> RGB tensors. The custom <code>LightweightCNN</code> extracts hierarchical spatial features through four convolutional blocks (32 &rarr; 64 &rarr; 128 &rarr; 192 filters), each using 3&times;3 convolutions, Batch Normalization, ReLU activation, and 2&times;2 MaxPooling.
+                            </p>
+                            <p class="text-secondary mb-0">
+                                Instead of memory-heavy fully connected layers, <strong>Global Average Pooling</strong> compresses the 8&times;8&times;192 feature map into a 192-element vector, followed by Dropout (0.3) and a single Linear + Softmax output layer over 23 classes (~1.2 MB weights).
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="feature-card p-4 rounded-4 h-100">
+                            <h4 class="fw-bold text-accent mb-2">5. Technologies Used</h4>
+                            <ul class="text-secondary mb-0">
+                                <li><strong>Backend:</strong> Python 3, Django 5, SQLite / PostgreSQL</li>
+                                <li><strong>Deep Learning:</strong> PyTorch (CPU), Custom LightweightCNN</li>
+                                <li><strong>Image Processing:</strong> Pillow &amp; OpenCV Headless</li>
+                                <li><strong>Frontend:</strong> HTML5, CSS3, JavaScript, Bootstrap 5</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="feature-card p-4 rounded-4 h-100">
+                            <h4 class="fw-bold text-accent mb-2">6. Objectives &amp; Limitations</h4>
+                            <p class="text-secondary mb-2"><strong>Objectives:</strong> Fast CPU classification, strict &lt; 500 MB RAM/size footprint, clean UI, and transparent softmax confidence scores.</p>
+                            <p class="text-secondary mb-0"><strong>Limitations:</strong> Accuracy depends on the quality and size of the labeled training dataset; medical predictions are strictly educational and not a substitute for clinical diagnosis.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

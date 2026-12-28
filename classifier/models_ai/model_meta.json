@@ -1,0 +1,46 @@
+{
+  "architecture": "LightweightCNN",
+  "input_size": [
+    64,
+    64
+  ],
+  "class_labels": [
+    "Plants",
+    "Animals",
+    "Waste",
+    "Vehicles",
+    "Medical_Images"
+  ],
+  "class_metadata": [
+    [
+      "plants",
+      "plants",
+      "Plants",
+      "Plants (5-Class CNN)"
+    ],
+    [
+      "animals",
+      "animals",
+      "Animals",
+      "Animals (5-Class CNN)"
+    ],
+    [
+      "waste",
+      "waste",
+      "Waste",
+      "Waste (5-Class CNN)"
+    ],
+    [
+      "vehicles",
+      "vehicles",
+      "Vehicles",
+      "Vehicles (5-Class CNN)"
+    ],
+    [
+      "medical_images",
+      "medical_images",
+      "Medical Images",
+      "Medical Images (5-Class CNN)"
+    ]
+  ]
+}

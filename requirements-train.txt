@@ -1,0 +1,4 @@
+# Full training dependencies (local training only; not needed in production deployment)
+-r requirements.txt
+torch==2.14.1
+opencv-python-headless==5.1.0.95
