@@ -7,6 +7,7 @@ using environment variables.
 import os
 from pathlib import Path
 import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -15,15 +16,20 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
 # Security settings
-SECRET_KEY = os.environ.get(
-    "DJANGO_SECRET_KEY",
-    "django-insecure-local-dev-only-change-in-production",
-)
-
 DEBUG = os.environ.get("DJANGO_DEBUG", "True").strip().lower() in ("true", "1", "yes")
+
+_DEV_INSECURE_KEY = "django-insecure-local-dev-only-change-in-production"
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", _DEV_INSECURE_KEY)
+if not DEBUG and (not SECRET_KEY or SECRET_KEY == _DEV_INSECURE_KEY):
+    raise ImproperlyConfigured(
+        "DJANGO_SECRET_KEY environment variable must be set to a strong secret when DJANGO_DEBUG=False."
+    )
 
 allowed_hosts_env = os.environ.get("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost,.vercel.app")
 ALLOWED_HOSTS = [host.strip() for host in allowed_hosts_env.split(",") if host.strip()]
+vercel_url = os.environ.get("VERCEL_URL", "").strip()
+if vercel_url and vercel_url not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(vercel_url)
 
 # Application definition
 INSTALLED_APPS = [
@@ -67,7 +73,7 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "image_project.wsgi.application"
 
-# Database configuration: PostgreSQL/external via DATABASE_URL in production, SQLite locally
+# Database configuration: PostgreSQL/external via DATABASE_URL in production, SQLite locally only
 DATABASE_URL = os.environ.get("DATABASE_URL")
 if DATABASE_URL:
     DATABASES = {
@@ -77,6 +83,11 @@ if DATABASE_URL:
             ssl_require=os.environ.get("DB_SSL_REQUIRE", "True").lower() == "true",
         )
     }
+elif not DEBUG:
+    raise ImproperlyConfigured(
+        "DATABASE_URL environment variable is required when DJANGO_DEBUG=False. "
+        "SQLite cannot be used as persistent production storage in serverless deployments."
+    )
 else:
     DATABASES = {
         "default": {
@@ -127,6 +138,7 @@ MODEL_INPUT_SIZE = (128, 128)
 
 # Production Security Headers (when DEBUG is False)
 if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_BROWSER_XSS_FILTER = True
     SECURE_CONTENT_TYPE_NOSNIFF = True
     SESSION_COOKIE_SECURE = True
