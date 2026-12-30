@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Tuple
 
 import numpy as np
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 try:
     import cv2
@@ -103,6 +103,7 @@ def detect_image_mime(raw_bytes: bytes) -> str:
 def make_preview_data_uri(raw_bytes: bytes, max_dim: int = 320) -> str:
     """Create a compact base64 JPEG data URI for session-safe result previews."""
     with Image.open(io.BytesIO(raw_bytes)) as img:
+        img = ImageOps.exif_transpose(img)
         rgb = img.convert("RGB")
         rgb.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
         buf = io.BytesIO()
@@ -130,6 +131,7 @@ def preprocess_image_bytes(
         del resized_bgr
     else:
         with Image.open(io.BytesIO(raw_bytes)) as img:
+            img = ImageOps.exif_transpose(img)
             rgb_img = np.asarray(
                 img.convert("RGB").resize(target_size, Image.Resampling.BILINEAR),
                 dtype=np.uint8,

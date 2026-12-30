@@ -231,20 +231,50 @@ class ClassifierWebsiteTests(TestCase):
 
     def test_unexpected_exception_logs_full_traceback(self):
         from unittest.mock import patch
+        from django.db import DatabaseError
+        from .inference import InferenceError
 
         upload_file = SimpleUploadedFile(
             "sample.jpg", make_jpeg_bytes(), content_type="image/jpeg"
         )
         with patch(
             "classifier.views.ClassificationRecord.save",
-            side_effect=RuntimeError("simulated db relation missing"),
+            side_effect=RuntimeError("simulated runtime error"),
         ):
             with self.assertLogs("classifier.views", level="ERROR") as cm:
                 resp = self.client.post(
                     reverse("classifier:upload"), {"image": upload_file}
                 )
             self.assertEqual(resp.status_code, 200)
-            self.assertContains(resp, "An unexpected error occurred while processing the image.")
+            self.assertContains(resp, "Image processing failed (RuntimeError).")
             log_output = "\n".join(cm.output)
             self.assertIn("RuntimeError", log_output)
-            self.assertIn("simulated db relation missing", log_output)
+            self.assertIn("simulated runtime error", log_output)
+
+        upload_file2 = SimpleUploadedFile(
+            "sample2.jpg", make_jpeg_bytes(), content_type="image/jpeg"
+        )
+        with patch(
+            "classifier.views.ClassificationRecord.save",
+            side_effect=DatabaseError('relation "classifier_classificationrecord" does not exist'),
+        ):
+            with self.assertLogs("classifier.views", level="ERROR"):
+                resp2 = self.client.post(
+                    reverse("classifier:upload"), {"image": upload_file2}
+                )
+            self.assertEqual(resp2.status_code, 200)
+            self.assertContains(resp2, "Database tables are not initialized.")
+
+        upload_file3 = SimpleUploadedFile(
+            "sample3.jpg", make_jpeg_bytes(), content_type="image/jpeg"
+        )
+        with patch(
+            "classifier.views.classify_image_bytes",
+            side_effect=InferenceError("mock onnx failure"),
+        ):
+            with self.assertLogs("classifier.views", level="ERROR"):
+                resp3 = self.client.post(
+                    reverse("classifier:upload"), {"image": upload_file3}
+                )
+            self.assertEqual(resp3.status_code, 200)
+            self.assertContains(resp3, "Classification inference error: mock onnx failure")

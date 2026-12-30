@@ -30,6 +30,10 @@ class ModelNotTrainedError(RuntimeError):
     """Raised when trained CNN weights are not found on disk."""
 
 
+class InferenceError(RuntimeError):
+    """Raised when model loading or ONNX/PyTorch inference fails."""
+
+
 _model_lock = threading.Lock()
 _cached_backend: Optional[str] = None  # "onnx" or "torch"
 _cached_session = None
@@ -150,22 +154,35 @@ def classify_image_bytes(raw_bytes: bytes) -> Dict[str, object]:
     Run CPU-only inference on raw image bytes.
     Returns predicted main category, subcategory, confidence (%), and top 3 predictions.
     """
-    _load_model_lazy()
+    try:
+        _load_model_lazy()
+    except ModelNotTrainedError:
+        raise
+    except Exception as exc:
+        raise InferenceError(f"Failed to load model: {exc}") from exc
+
     input_array = preprocess_image_bytes(raw_bytes, target_size=_cached_input_size)
+    if input_array.ndim != 4 or input_array.shape[1] != 3 or input_array.dtype != np.float32:
+        raise InferenceError(
+            f"Invalid preprocessed tensor shape/dtype: {input_array.shape}, {input_array.dtype}"
+        )
 
-    if _cached_backend == "onnx":
-        input_name = _cached_session.get_inputs()[0].name
-        logits = _cached_session.run(None, {input_name: input_array})[0][0]
-        probs_list = _softmax(logits).tolist()
-        del logits, input_array
-    else:
-        import torch
+    try:
+        if _cached_backend == "onnx":
+            input_name = _cached_session.get_inputs()[0].name
+            logits = _cached_session.run(None, {input_name: input_array})[0][0]
+            probs_list = _softmax(logits).tolist()
+            del logits, input_array
+        else:
+            import torch
 
-        input_tensor = torch.from_numpy(input_array)
-        with torch.inference_mode():
-            probabilities = _cached_torch_model.predict_proba(input_tensor)[0]
-        probs_list = probabilities.tolist()
-        del input_tensor, input_array, probabilities
+            input_tensor = torch.from_numpy(input_array)
+            with torch.inference_mode():
+                probabilities = _cached_torch_model.predict_proba(input_tensor)[0]
+            probs_list = probabilities.tolist()
+            del input_tensor, input_array, probabilities
+    except Exception as exc:
+        raise InferenceError(f"Model inference execution failed: {exc}") from exc
 
     ranked_indices = sorted(
         range(len(probs_list)), key=lambda idx: probs_list[idx], reverse=True

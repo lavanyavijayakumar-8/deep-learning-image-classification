@@ -5,11 +5,13 @@ import sys
 
 from django.conf import settings
 from django.core.files.base import ContentFile
+from django.db import DatabaseError
 from django.shortcuts import get_object_or_404, redirect, render
 
 from .categories import CATEGORY_HIERARCHY
 from .forms import ImageUploadForm
 from .inference import (
+    InferenceError,
     ModelNotTrainedError,
     classify_image_bytes,
     is_model_available,
@@ -115,6 +117,28 @@ def upload_view(request):
             except ModelNotTrainedError as exc:
                 logger.error("Classification blocked because model weights are missing: %s", exc)
                 error_message = str(exc)
+            except InferenceError as exc:
+                logger.exception("CNN inference failed: %s", exc)
+                sys.stderr.flush()
+                error_message = f"Classification inference error: {exc}"
+            except DatabaseError as exc:
+                db_engine = settings.DATABASES.get("default", {}).get("ENGINE", "unknown")
+                logger.exception(
+                    "Database error saving classification record (db_engine=%s): %s",
+                    db_engine,
+                    exc,
+                )
+                sys.stderr.flush()
+                if "does not exist" in str(exc).lower():
+                    error_message = (
+                        "Database tables are not initialized. "
+                        "Please run database migrations on the production database."
+                    )
+                else:
+                    error_message = (
+                        "Database error while saving the classification record. "
+                        "Check database connectivity and server logs."
+                    )
             except Exception as exc:
                 db_engine = settings.DATABASES.get("default", {}).get("ENGINE", "unknown")
                 logger.exception(
@@ -125,7 +149,8 @@ def upload_view(request):
                 )
                 sys.stderr.flush()
                 error_message = (
-                    "An unexpected error occurred while processing the image. Please try again."
+                    f"Image processing failed ({type(exc).__name__}). "
+                    "Please check server logs for details."
                 )
 
     return render(
