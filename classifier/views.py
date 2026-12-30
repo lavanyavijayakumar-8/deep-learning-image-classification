@@ -15,7 +15,7 @@ from .inference import (
     is_model_available,
 )
 from .models import ClassificationRecord
-from .utils import ImageValidationError, validate_uploaded_image
+from .utils import ImageValidationError, detect_image_mime, validate_uploaded_image
 
 logger = logging.getLogger(__name__)
 
@@ -102,7 +102,7 @@ def upload_view(request):
                 record.save()
 
                 if not record.image:
-                    content_type = getattr(uploaded_file, "content_type", None) or "image/jpeg"
+                    content_type = detect_image_mime(raw_bytes)
                     b64_data = base64.b64encode(raw_bytes).decode("ascii")
                     request.session[f"preview_uri_{record.pk}"] = (
                         f"data:{content_type};base64,{b64_data}"

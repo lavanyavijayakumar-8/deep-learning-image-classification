@@ -45,9 +45,11 @@ def validate_uploaded_image(uploaded_file) -> bytes:
             "File size exceeds the 5 MB maximum limit. Please upload a smaller image."
         )
 
-    uploaded_file.seek(0)
+    if hasattr(uploaded_file, "seek"):
+        uploaded_file.seek(0)
     raw_bytes = uploaded_file.read()
-    uploaded_file.seek(0)
+    if hasattr(uploaded_file, "seek"):
+        uploaded_file.seek(0)
 
     if not raw_bytes:
         raise ImageValidationError("The uploaded file is empty.")
@@ -86,6 +88,15 @@ def validate_uploaded_image(uploaded_file) -> bytes:
         del np_buf, decoded
 
     return raw_bytes
+
+
+def detect_image_mime(raw_bytes: bytes) -> str:
+    """Return canonical MIME type ('image/jpeg' or 'image/png') from verified image bytes."""
+    with Image.open(io.BytesIO(raw_bytes)) as img:
+        fmt = (img.format or "").upper()
+    if fmt == "PNG":
+        return "image/png"
+    return "image/jpeg"
 
 
 def preprocess_image_bytes(

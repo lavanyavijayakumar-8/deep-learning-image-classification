@@ -12,7 +12,7 @@ class ImageUploadForm(forms.Form):
             attrs={
                 "class": "d-none",
                 "id": "imageInput",
-                "accept": ".jpg,.jpeg,.png,image/jpeg,image/png",
+                "accept": ".jpg,.jpeg,.png,image/jpeg,image/jpg,image/png",
             }
         ),
     )

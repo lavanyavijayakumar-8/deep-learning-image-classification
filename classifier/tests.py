@@ -170,3 +170,39 @@ class ClassifierWebsiteTests(TestCase):
             hist_resp = self.client.get(reverse("classifier:history"))
             self.assertEqual(hist_resp.status_code, 200)
             self.assertContains(hist_resp, rec.predicted_subcategory)
+
+    def test_valid_jpg_jpeg_png_with_missing_or_generic_mime_accepted(self):
+        def make_png_bytes() -> bytes:
+            img = Image.new("RGB", (64, 64), color=(10, 120, 200))
+            buf = io.BytesIO()
+            img.save(buf, format="PNG")
+            return buf.getvalue()
+
+        cases = [
+            ("photo.jpg", make_jpeg_bytes(), ""),
+            ("photo.jpeg", make_jpeg_bytes(), "application/octet-stream"),
+            ("photo.PNG", make_png_bytes(), "image/x-png"),
+        ]
+        with override_settings(
+            PERSIST_UPLOADED_IMAGES_TO_DISK=False,
+            USE_EXTERNAL_MEDIA_STORAGE=False,
+        ):
+            reset_cached_model()
+            for fname, data, mime in cases:
+                upload_file = SimpleUploadedFile(fname, data, content_type=mime)
+                resp = self.client.post(
+                    reverse("classifier:upload"), {"image": upload_file}, follow=True
+                )
+                self.assertEqual(resp.status_code, 200)
+                expected_mime = "image/png" if fname.lower().endswith(".png") else "image/jpeg"
+                self.assertContains(resp, f"data:{expected_mime};base64,")
+
+    def test_disguised_unsupported_image_format_rejected(self):
+        gif_buf = io.BytesIO()
+        Image.new("RGB", (64, 64), color=(255, 0, 0)).save(gif_buf, format="GIF")
+        disguised = SimpleUploadedFile(
+            "anim.jpg", gif_buf.getvalue(), content_type="image/jpeg"
+        )
+        resp = self.client.post(reverse("classifier:upload"), {"image": disguised})
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Invalid image format detected")
