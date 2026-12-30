@@ -2,6 +2,7 @@
 Image validation and preprocessing utilities using Pillow (and optional OpenCV Headless).
 """
 
+import base64
 import io
 from pathlib import Path
 from typing import Tuple
@@ -97,6 +98,17 @@ def detect_image_mime(raw_bytes: bytes) -> str:
     if fmt == "PNG":
         return "image/png"
     return "image/jpeg"
+
+
+def make_preview_data_uri(raw_bytes: bytes, max_dim: int = 320) -> str:
+    """Create a compact base64 JPEG data URI for session-safe result previews."""
+    with Image.open(io.BytesIO(raw_bytes)) as img:
+        rgb = img.convert("RGB")
+        rgb.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
+        buf = io.BytesIO()
+        rgb.save(buf, format="JPEG", quality=78, optimize=True)
+    b64_data = base64.b64encode(buf.getvalue()).decode("ascii")
+    return f"data:image/jpeg;base64,{b64_data}"
 
 
 def preprocess_image_bytes(

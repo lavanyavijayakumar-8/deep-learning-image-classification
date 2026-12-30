@@ -1,7 +1,7 @@
 """Views for the Multi-Category Image Classification Website."""
 
-import base64
 import logging
+import sys
 
 from django.conf import settings
 from django.core.files.base import ContentFile
@@ -15,7 +15,7 @@ from .inference import (
     is_model_available,
 )
 from .models import ClassificationRecord
-from .utils import ImageValidationError, detect_image_mime, validate_uploaded_image
+from .utils import ImageValidationError, make_preview_data_uri, validate_uploaded_image
 
 logger = logging.getLogger(__name__)
 
@@ -102,10 +102,8 @@ def upload_view(request):
                 record.save()
 
                 if not record.image:
-                    content_type = detect_image_mime(raw_bytes)
-                    b64_data = base64.b64encode(raw_bytes).decode("ascii")
-                    request.session[f"preview_uri_{record.pk}"] = (
-                        f"data:{content_type};base64,{b64_data}"
+                    request.session[f"preview_uri_{record.pk}"] = make_preview_data_uri(
+                        raw_bytes
                     )
 
                 request.session[f"top_preds_{record.pk}"] = result["top_predictions"]
@@ -117,8 +115,15 @@ def upload_view(request):
             except ModelNotTrainedError as exc:
                 logger.error("Classification blocked because model weights are missing: %s", exc)
                 error_message = str(exc)
-            except Exception:
-                logger.exception("Unexpected error during image classification.")
+            except Exception as exc:
+                db_engine = settings.DATABASES.get("default", {}).get("ENGINE", "unknown")
+                logger.exception(
+                    "Unexpected error during image classification (type=%s, db_engine=%s): %s",
+                    type(exc).__name__,
+                    db_engine,
+                    exc,
+                )
+                sys.stderr.flush()
                 error_message = (
                     "An unexpected error occurred while processing the image. Please try again."
                 )

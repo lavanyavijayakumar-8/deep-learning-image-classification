@@ -194,8 +194,7 @@ class ClassifierWebsiteTests(TestCase):
                     reverse("classifier:upload"), {"image": upload_file}, follow=True
                 )
                 self.assertEqual(resp.status_code, 200)
-                expected_mime = "image/png" if fname.lower().endswith(".png") else "image/jpeg"
-                self.assertContains(resp, f"data:{expected_mime};base64,")
+                self.assertContains(resp, "data:image/jpeg;base64,")
 
     def test_disguised_unsupported_image_format_rejected(self):
         gif_buf = io.BytesIO()
@@ -206,3 +205,46 @@ class ClassifierWebsiteTests(TestCase):
         resp = self.client.post(reverse("classifier:upload"), {"image": disguised})
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "Invalid image format detected")
+
+    def test_rgba_and_grayscale_images_classify_and_compress_preview(self):
+        rgba_buf = io.BytesIO()
+        Image.new("RGBA", (800, 600), color=(34, 139, 34, 180)).save(rgba_buf, format="PNG")
+
+        gray_buf = io.BytesIO()
+        Image.new("L", (800, 600), color=180).save(gray_buf, format="JPEG")
+
+        with override_settings(
+            PERSIST_UPLOADED_IMAGES_TO_DISK=False,
+            USE_EXTERNAL_MEDIA_STORAGE=False,
+        ):
+            reset_cached_model()
+            for fname, data, mime in [
+                ("alpha.png", rgba_buf.getvalue(), "image/png"),
+                ("xray_gray.jpg", gray_buf.getvalue(), "image/jpeg"),
+            ]:
+                upload_file = SimpleUploadedFile(fname, data, content_type=mime)
+                resp = self.client.post(
+                    reverse("classifier:upload"), {"image": upload_file}, follow=True
+                )
+                self.assertEqual(resp.status_code, 200)
+                self.assertContains(resp, "data:image/jpeg;base64,")
+
+    def test_unexpected_exception_logs_full_traceback(self):
+        from unittest.mock import patch
+
+        upload_file = SimpleUploadedFile(
+            "sample.jpg", make_jpeg_bytes(), content_type="image/jpeg"
+        )
+        with patch(
+            "classifier.views.ClassificationRecord.save",
+            side_effect=RuntimeError("simulated db relation missing"),
+        ):
+            with self.assertLogs("classifier.views", level="ERROR") as cm:
+                resp = self.client.post(
+                    reverse("classifier:upload"), {"image": upload_file}
+                )
+            self.assertEqual(resp.status_code, 200)
+            self.assertContains(resp, "An unexpected error occurred while processing the image.")
+            log_output = "\n".join(cm.output)
+            self.assertIn("RuntimeError", log_output)
+            self.assertIn("simulated db relation missing", log_output)
