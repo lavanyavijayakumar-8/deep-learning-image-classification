@@ -36,7 +36,13 @@
                     <div class="row g-4 align-items-center">
                         <div class="col-md-5 text-center">
                             <div class="result-img-wrapper p-2 rounded-4">
+                                {% if record.image %}
                                 <img src="{{ record.image.url }}" alt="Uploaded image" class="img-fluid rounded-3 result-img">
+                                {% elif preview_data_uri %}
+                                <img src="{{ preview_data_uri }}" alt="Uploaded image" class="img-fluid rounded-3 result-img">
+                                {% else %}
+                                <div class="py-5 text-secondary small">Image preview not persisted in serverless mode without object storage.</div>
+                                {% endif %}
                             </div>
                         </div>
                         <div class="col-md-7">

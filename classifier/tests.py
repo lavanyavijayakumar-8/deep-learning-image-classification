@@ -148,3 +148,25 @@ class ClassifierWebsiteTests(TestCase):
                 resp = self.client.get(reverse("classifier:result", args=[rec.pk]))
                 self.assertEqual(resp.status_code, 200)
                 self.assertContains(resp, "not a medical diagnosis")
+
+    def test_serverless_upload_skips_local_disk_write_and_preserves_preview(self):
+        with override_settings(
+            PERSIST_UPLOADED_IMAGES_TO_DISK=False,
+            USE_EXTERNAL_MEDIA_STORAGE=False,
+        ):
+            reset_cached_model()
+            upload_file = SimpleUploadedFile(
+                "plant.jpg", make_jpeg_bytes(color=(34, 139, 34)), content_type="image/jpeg"
+            )
+            response = self.client.post(
+                reverse("classifier:upload"), {"image": upload_file}, follow=True
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(ClassificationRecord.objects.count(), 1)
+            rec = ClassificationRecord.objects.first()
+            self.assertFalse(bool(rec.image))
+            self.assertContains(response, "data:image/jpeg;base64,")
+
+            hist_resp = self.client.get(reverse("classifier:history"))
+            self.assertEqual(hist_resp.status_code, 200)
+            self.assertContains(hist_resp, rec.predicted_subcategory)

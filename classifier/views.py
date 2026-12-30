@@ -1,7 +1,9 @@
 """Views for the Multi-Category Image Classification Website."""
 
+import base64
 import logging
 
+from django.conf import settings
 from django.core.files.base import ContentFile
 from django.shortcuts import get_object_or_404, redirect, render
 
@@ -93,15 +95,27 @@ def upload_view(request):
                     predicted_subcategory=result["subcategory"],
                     confidence_score=result["confidence"],
                 )
-                record.image.save(uploaded_file.name, ContentFile(raw_bytes), save=False)
+                if getattr(settings, "USE_EXTERNAL_MEDIA_STORAGE", False) or getattr(
+                    settings, "PERSIST_UPLOADED_IMAGES_TO_DISK", True
+                ):
+                    record.image.save(uploaded_file.name, ContentFile(raw_bytes), save=False)
                 record.save()
+
+                if not record.image:
+                    content_type = getattr(uploaded_file, "content_type", None) or "image/jpeg"
+                    b64_data = base64.b64encode(raw_bytes).decode("ascii")
+                    request.session[f"preview_uri_{record.pk}"] = (
+                        f"data:{content_type};base64,{b64_data}"
+                    )
 
                 request.session[f"top_preds_{record.pk}"] = result["top_predictions"]
                 return redirect("classifier:result", pk=record.pk)
 
             except ImageValidationError as exc:
+                logger.warning("Image validation failed: %s", exc)
                 error_message = str(exc)
             except ModelNotTrainedError as exc:
+                logger.error("Classification blocked because model weights are missing: %s", exc)
                 error_message = str(exc)
             except Exception:
                 logger.exception("Unexpected error during image classification.")
@@ -124,12 +138,14 @@ def result_view(request, pk: int):
     """Display classification result, confidence score, uploaded image, and disclaimer."""
     record = get_object_or_404(ClassificationRecord, pk=pk)
     top_predictions = request.session.get(f"top_preds_{record.pk}", [])
+    preview_data_uri = request.session.get(f"preview_uri_{record.pk}")
     return render(
         request,
         "result.html",
         {
             "record": record,
             "top_predictions": top_predictions,
+            "preview_data_uri": preview_data_uri,
         },
     )
 
