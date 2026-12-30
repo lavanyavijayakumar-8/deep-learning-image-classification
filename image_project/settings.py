@@ -15,7 +15,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Load environment variables from .env if present
 load_dotenv(BASE_DIR / ".env")
 
-# Security settings
+# Environment & Security settings
+IS_VERCEL = bool(os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"))
 DEBUG = os.environ.get("DJANGO_DEBUG", "True").strip().lower() in ("true", "1", "yes")
 
 _DEV_INSECURE_KEY = "django-insecure-local-dev-only-change-in-production"
@@ -73,20 +74,21 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "image_project.wsgi.application"
 
-# Database configuration: PostgreSQL/external via DATABASE_URL in production, SQLite locally only
-DATABASE_URL = os.environ.get("DATABASE_URL")
+# Database configuration: Neon PostgreSQL via DATABASE_URL on Vercel/production; SQLite locally only
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
 if DATABASE_URL:
     DATABASES = {
         "default": dj_database_url.parse(
             DATABASE_URL,
             conn_max_age=600,
-            ssl_require=os.environ.get("DB_SSL_REQUIRE", "True").lower() == "true",
+            ssl_require=os.environ.get("DB_SSL_REQUIRE", "True").strip().lower()
+            in ("true", "1", "yes"),
         )
     }
-elif not DEBUG:
+elif IS_VERCEL or not DEBUG:
     raise ImproperlyConfigured(
-        "DATABASE_URL environment variable is required when DJANGO_DEBUG=False. "
-        "SQLite cannot be used as persistent production storage in serverless deployments."
+        "DATABASE_URL environment variable is required on Vercel and in production "
+        "(DJANGO_DEBUG=False). SQLite cannot be used as persistent production storage."
     )
 else:
     DATABASES = {
@@ -111,7 +113,6 @@ USE_I18N = True
 USE_TZ = True
 
 # Media & Storage configuration
-IS_VERCEL = bool(os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"))
 USE_EXTERNAL_MEDIA_STORAGE = bool(os.environ.get("AWS_STORAGE_BUCKET_NAME"))
 PERSIST_UPLOADED_IMAGES_TO_DISK = (not IS_VERCEL) and (not USE_EXTERNAL_MEDIA_STORAGE)
 
